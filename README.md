@@ -1,24 +1,16 @@
-# 🎓 KJSSE CGPA Calculator
+# 🎓 KJSSE Toolkit
 
-![KJSSE Toolkit banner](./public/assets/banner.png)
+A simple web app for **KJSSE students** to calculate their **SGPA** and **CGPA** and find **study notes**, all in one place.
 
-A **minimal**, **intuitive**, and **responsive** web-based calculator built to help **KJSSE students** easily compute their **CGPA** and **SGPA** based on semester grades and credits.
-
----
+**Live site:** [kjcgcalc.vercel.app](https://kjcgcalc.vercel.app)
 
 ## Features
 
-- **Dynamic Subject Selection:** Automatically populates subjects based on selected Batch, Branch, and Semester.
-- **SGPA Calculation:** Calculates Semester Grade Point Average based on marks and credits.
-- **Overall CGPA Calculation:** Calculates Cumulative Grade Point Average across multiple semesters.
-- **Every Semester Saved:** Marks are kept separately for each semester, with clear and undo.
-- **SGPA Trend:** Charts your SGPA once two or more semesters are filled in.
-- **Shareable Links:** Every tab and notes folder has its own address.
-- **Mobile Optimized:** Fully responsive design that works seamlessly on all devices.
-- **Simple Dark UI:** Subject cards with their own pointer button, and a Calculate SGPA button that is always in reach.
-- **Accessible:** Works with keyboard and screen readers, with high-contrast text and reduced-motion support.
-- **Privacy Focused:** All calculations are done locally in your browser. No data is sent to any server.
+- **SGPA calculator:** Pick your batch, branch and semester, and your subjects load automatically.
+- **Marks predictor:** See the ESE marks you need for a 9 or 10 pointer in each subject.
+- **Overall CGPA:** Combine up to 8 semesters and see your SGPA trend on a chart.
+- **Study notes:** Browse and search 1,200+ notes, PYQs and lab files, sorted by semester and subject.
+- **Saved for you:** Each semester's marks are saved in your browser, with clear and undo.
+- **Private:** Your marks never leave your device.
 
-## Study library
-
-The Notes tab browses the file structure from [KJSSE Notes](https://github.com/Arav-Arun/KJSSE-Notes). The checked-in index keeps browsing available without a runtime API request. Run `npm run update-notes` to refresh it after the notes repository changes, then deploy the updated app. Files open on GitHub.
+The files live in the [KJSSE Notes](https://github.com/Arav-Arun/KJSSE-Notes) repository.
