@@ -62,7 +62,7 @@ export function ResultCard({ report, outputRef }) {
       <p>{label}</p>
       <p className="result-value">{value}</p>
 
-      <details>
+      <details className="breakdown">
         <summary>{title}</summary>
         <table>
           <thead>

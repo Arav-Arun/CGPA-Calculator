@@ -1,6 +1,6 @@
 # 🎓 KJSSE CGPA Calculator
 
-![KJSCE CGPA Calculator Logo](./public/assets/banner.png)
+![KJSSE Toolkit banner](./public/assets/banner.png)
 
 A **minimal**, **intuitive**, and **responsive** web-based calculator built to help **KJSSE students** easily compute their **CGPA** and **SGPA** based on semester grades and credits.
 
@@ -11,6 +11,9 @@ A **minimal**, **intuitive**, and **responsive** web-based calculator built to h
 - **Dynamic Subject Selection:** Automatically populates subjects based on selected Batch, Branch, and Semester.
 - **SGPA Calculation:** Calculates Semester Grade Point Average based on marks and credits.
 - **Overall CGPA Calculation:** Calculates Cumulative Grade Point Average across multiple semesters.
+- **Every Semester Saved:** Marks are kept separately for each semester, with clear and undo.
+- **SGPA Trend:** Charts your SGPA once two or more semesters are filled in.
+- **Shareable Links:** Every tab and notes folder has its own address.
 - **Mobile Optimized:** Fully responsive design that works seamlessly on all devices.
 - **Simple Dark UI:** Subject cards with their own pointer button, and a Calculate SGPA button that is always in reach.
 - **Accessible:** Works with keyboard and screen readers, with high-contrast text and reduced-motion support.

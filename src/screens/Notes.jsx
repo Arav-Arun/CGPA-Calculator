@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import paths from "../data/notes-index.json";
+import { useMemo, useState } from "react";
+import { Link, notesPath } from "../app/router.jsx";
+import { folderExists, paths } from "../core/notes.js";
 
 const REPOSITORY = "https://github.com/Arav-Arun/KJSSE-Notes";
 const githubFile = (path) => `${REPOSITORY}/blob/main/${path.split("/").map(encodeURIComponent).join("/")}`;
@@ -41,11 +42,14 @@ const FolderIcon = () => (
   </svg>
 );
 
-export default function Notes() {
-  const [folder, setFolder] = useState("");
+const BackIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 12H4m7-7-7 7 7 7" />
+  </svg>
+);
+
+export default function Notes({ folder }) {
   const [query, setQuery] = useState("");
-  const heading = useRef(null);
-  const shownFolder = useRef(folder);
 
   const parts = folder ? folder.split("/") : [];
   const search = query.trim();
@@ -54,38 +58,43 @@ export default function Notes() {
     [folder, search],
   );
 
-  // The row that was clicked is gone once its folder opens, so hand focus to the new heading.
-  useEffect(() => {
-    if (shownFolder.current === folder) return;
-    shownFolder.current = folder;
-    heading.current?.focus();
-  }, [folder]);
-
-  const open = (path) => {
-    setFolder(path);
-    setQuery("");
-  };
+  if (!folderExists(folder)) {
+    return (
+      <>
+        <h2 tabIndex={-1}>Folder not found</h2>
+        <p className="note">It may have been moved or renamed. <Link to={notesPath("")}>See all notes</Link></p>
+      </>
+    );
+  }
 
   return (
     <>
-      {parts.length > 0 && (
-        <nav className="crumbs" aria-label="Breadcrumb">
-          <ol>
-            <li><button type="button" onClick={() => open("")}>All notes</button></li>
-            {parts.slice(0, -1).map((part, i) => (
-              <li key={i}>
-                <button type="button" onClick={() => open(parts.slice(0, i + 1).join("/"))}>{part}</button>
-              </li>
-            ))}
-          </ol>
-        </nav>
-      )}
-
       <div className="screen-head is-notes">
-        <h2 tabIndex={-1} ref={heading}>{parts.at(-1) ?? "Study notes"}</h2>
+        <div className="folder-head">
+          {parts.length > 0 && (
+            <Link className="button is-back" to={notesPath(parts.slice(0, -1).join("/"))}
+              aria-label={`Back to ${parts.at(-2) ?? "all notes"}`}>
+              <BackIcon />
+            </Link>
+          )}
+          <div>
+            {parts.length > 0 && (
+              <nav className="crumbs" aria-label="Breadcrumb">
+                <ol>
+                  <li><Link to={notesPath("")}>All notes</Link></li>
+                  {parts.slice(0, -1).map((part, i) => (
+                    <li key={i}><Link to={notesPath(parts.slice(0, i + 1).join("/"))}>{part}</Link></li>
+                  ))}
+                </ol>
+              </nav>
+            )}
+            <h2 tabIndex={-1}>{parts.at(-1) ?? "Study notes"}</h2>
+          </div>
+        </div>
         <div className="field">
-          <label htmlFor="notes-search">Search in {parts.at(-1) ?? "all notes"}</label>
-          <input id="notes-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <label className="sr-only" htmlFor="notes-search">Search in {parts.at(-1) ?? "all notes"}</label>
+          <input id="notes-search" type="search" placeholder={`Search in ${parts.at(-1) ?? "all notes"}`}
+            value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
 
@@ -98,11 +107,11 @@ export default function Notes() {
           {entries.map((entry) => (
             <li key={entry.path}>
               {entry.isFolder ? (
-                <button type="button" className="file" onClick={() => open(entry.path)}>
+                <Link className="file" to={notesPath(entry.path)}>
                   <FolderIcon />
                   <span className="file-name">{entry.name}</span>
                   <span className="file-meta">{plural(entry.count, "file")}</span>
-                </button>
+                </Link>
               ) : (
                 <a className="file" href={githubFile(entry.path)} target="_blank" rel="noreferrer">
                   <span className="file-name">
@@ -120,13 +129,6 @@ export default function Notes() {
       {entries.length === 0 && (
         <p className="note">Try fewer words, or go back to All notes and search there.</p>
       )}
-
-      <p className="note">
-        Files open on GitHub, from the{" "}
-        <a href={REPOSITORY} target="_blank" rel="noreferrer">
-          KJSSE Notes repository<span className="sr-only"> (opens in a new tab)</span>
-        </a>.
-      </p>
     </>
   );
 }

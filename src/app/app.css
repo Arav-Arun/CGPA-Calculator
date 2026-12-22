@@ -38,7 +38,7 @@
 
 html {
   /* Keeps focused fields clear of the action bar. */
-  scroll-padding-block: 16px 100px;
+  scroll-padding-block: 16px 128px;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -163,6 +163,10 @@ main:focus {
 }
 
 .app-bar h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
   font-size: 1.0625rem;
   font-weight: 700;
 }
@@ -173,26 +177,29 @@ main:focus {
   width: 100%;
 }
 
-.tabs button {
+.tabs a {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 48px;
-  border: 0;
+  text-decoration: none;
   border-block: 3px solid transparent;
-  background: none;
   color: var(--text-2);
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.tabs button:hover {
+.tabs a:hover {
   color: var(--text);
 }
 
-.tabs button[aria-current] {
+.tabs a[aria-current] {
   border-bottom-color: var(--accent);
   color: var(--accent);
 }
 
-.tabs button:focus-visible {
+.tabs a:focus-visible {
   outline-offset: -3px;
 }
 
@@ -213,11 +220,36 @@ main:focus {
   background: var(--hover);
 }
 
+a.button {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+  text-decoration: none;
+}
+
 .button.is-quiet {
   margin-right: -12px;
   padding-inline: 12px;
   border-color: transparent;
   color: var(--accent);
+}
+
+.button.is-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  color: var(--text-2);
+}
+
+.button.is-close:hover {
+  color: var(--text);
+}
+
+/* Keeps its space while there is nothing to clear, so the layout stays put. */
+.button.is-clear:disabled {
+  visibility: hidden;
 }
 
 .button.is-primary {
@@ -254,8 +286,30 @@ main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px 16px;
   margin-bottom: 16px;
+}
+
+/* Title and buttons share a row, with the description across the full width below. */
+.screen-head.is-marks {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+}
+
+.screen-head.is-marks p {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.screen-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.screen-actions .is-clear {
+  margin-right: 0;
+  padding-inline: 8px;
 }
 
 .screen-head p {
@@ -294,7 +348,11 @@ main {
   font-size: 1rem; /* 16px stops iOS zooming in on focus */
 }
 
+/* Own arrow: browsers pin theirs to the edge and ignore the padding. */
 .field select {
+  padding-right: 40px;
+  appearance: none;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23bdbdbd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 16px center;
   text-overflow: ellipsis;
 }
 
@@ -408,8 +466,18 @@ main {
   gap: 10px;
 }
 
-.semester h3 {
+.semester-head {
   grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.semester-head .button {
+  min-height: 32px;
+  margin-block: -4px;
+  padding-block: 2px;
+  font-size: 0.875rem;
 }
 
 /* Sticks to the bottom while filling, then settles above the result. */
@@ -417,10 +485,10 @@ main {
   position: sticky;
   bottom: 0;
   z-index: 5;
-  display: flex;
+  display: grid;
+  justify-items: center;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 8px;
   margin: 16px calc(-1 * var(--gutter)) 0;
   padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
@@ -441,22 +509,61 @@ main {
 }
 
 .result-value {
-  margin: 4px 0 12px;
+  margin: 2px 0 16px;
   color: var(--accent);
-  font-size: clamp(4rem, 18vw, 6rem);
-  font-weight: 800;
+  font-size: 2.5rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
+  line-height: 1.2;
 }
 
-summary {
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-  font-weight: 600;
-}
-
-details {
+.breakdown {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
   text-align: left;
+}
+
+.breakdown summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-weight: 600;
+  list-style: none;
+}
+
+.breakdown summary::-webkit-details-marker {
+  display: none;
+}
+
+.breakdown summary:hover {
+  background: var(--hover);
+}
+
+/* The box clips anything drawn outside it. */
+.breakdown summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.breakdown summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border: solid var(--text-2);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.breakdown[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.breakdown[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
 }
 
 table {
@@ -497,8 +604,25 @@ td {
   font-variant-numeric: tabular-nums;
 }
 
+.breakdown :is(th, td) {
+  padding-right: 6px;
+}
+
+.breakdown th:first-child {
+  padding-left: 12px;
+}
+
+.breakdown :is(th, td):last-child {
+  padding-right: 12px;
+}
+
+/* Numbers line up on the right, under their headings. */
+.breakdown :is(th, td):not(:first-child) {
+  text-align: right;
+}
+
 .totals {
-  padding-top: 12px;
+  padding: 12px;
 }
 
 .totals div {
@@ -507,8 +631,87 @@ td {
   padding: 3px 0;
 }
 
+.totals dt {
+  color: var(--text-2);
+}
+
 .totals dd {
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ========================================
+   SGPA TREND
+   ======================================== */
+.trend {
+  max-width: 640px;
+  margin: 16px auto 0;
+}
+
+.trend svg {
+  display: block;
+  touch-action: pan-y;
+}
+
+.trend-grid {
+  stroke: var(--line);
+}
+
+.trend-cursor {
+  stroke: var(--control);
+}
+
+.trend-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.trend-point {
+  fill: var(--accent);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.trend-axis {
+  fill: var(--text-2);
+  font-size: 0.75rem;
+}
+
+.trend-value {
+  fill: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* ========================================
+   UNDO
+   ======================================== */
+/* Floats clear of the action bar. */
+.undo-bar {
+  position: fixed;
+  bottom: calc(120px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 6px 6px 6px 16px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  background: var(--hover);
+  transform: translateX(-50%);
+}
+
+.undo-bar .button {
+  margin-right: 0;
+}
+
+.undo-bar .button:hover {
+  background: var(--line);
 }
 
 /* ========================================
@@ -519,21 +722,38 @@ td {
   flex-wrap: wrap;
 }
 
-.crumbs li::after {
+.crumbs li:not(:last-child)::after {
   content: "/" / "";
   margin: 0 8px;
   color: var(--text-2);
 }
 
-.crumbs button {
-  min-height: 36px;
-  border: 0;
-  background: none;
-  color: var(--accent);
+.crumbs {
+  font-size: 0.875rem;
 }
 
-.crumbs button:hover {
+.crumbs a {
+  display: inline-block;
+  padding-block: 2px;
+  text-decoration: none;
+}
+
+.crumbs a:hover {
   text-decoration: underline;
+}
+
+.folder-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.button.is-back {
+  flex: none;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
 }
 
 .screen-head.is-notes {
@@ -614,6 +834,8 @@ td {
   border-radius: 6px;
   background: var(--card);
   color: var(--text);
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
 }
 
 .guide::backdrop {
@@ -693,7 +915,7 @@ footer {
     margin-right: auto;
   }
 
-  .tabs button {
+  .tabs a {
     min-height: 60px;
     padding: 0 16px;
   }
@@ -739,14 +961,23 @@ footer {
     min-height: 2.7em;
   }
 
+  /* Button in the exact centre, status just to its left. */
   .action-bar {
-    justify-content: flex-end;
+    grid-template-columns: 1fr auto 1fr;
     gap: 24px;
+  }
+
+  .action-bar p {
+    justify-self: end;
+  }
+
+  .undo-bar {
+    bottom: 92px;
   }
 
   .screen-head.is-notes {
     flex-direction: row;
-    align-items: flex-end;
+    align-items: center;
   }
 
   .screen-head.is-notes .field {
@@ -783,11 +1014,17 @@ footer {
 }
 
 @media (forced-colors: active) {
+  .field select {
+    padding-right: 12px;
+    appearance: auto;
+    background-image: none;
+  }
+
   .card {
     border: 1px solid CanvasText;
   }
 
-  .tabs button[aria-current] {
+  .tabs a[aria-current] {
     border-bottom-color: Highlight;
   }
 }

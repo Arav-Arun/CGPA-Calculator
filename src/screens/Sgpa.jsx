@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { calcSubject, predictEse, calcSgpa } from "../core/gpa.js";
 import { useResult, ActionBar, ResultCard } from "./Result.jsx";
 import Field from "../app/Field.jsx";
+import { Link, PATHS } from "../app/router.jsx";
 
 /** "42 in ESE for a 10", or why that pointer is already settled. */
 const predictionText = ({ kind, need, pointer }) => {
@@ -90,7 +91,7 @@ function SubjectCard({ subject, entry, submitted, onChange }) {
   );
 }
 
-export default function Sgpa({ subjects, semester, description, marks, onMarkChange, onChangeSelection }) {
+export default function Sgpa({ subjects, semester, description, marks, onMarkChange, onChangeSelection, onClear }) {
   const outcome = useMemo(() => calcSgpa(subjects, marks, semester), [subjects, marks, semester]);
   const left = useMemo(
     () => subjects.filter((s) => !calcSubject(s, marks[s.id]).valid).length,
@@ -103,12 +104,15 @@ export default function Sgpa({ subjects, semester, description, marks, onMarkCha
 
   return (
     <>
-      <div className="screen-head">
-        <div>
-          <h2 tabIndex={-1}>Semester {semester}</h2>
-          <p>{description}</p>
+      <div className="screen-head is-marks">
+        <h2 tabIndex={-1}>Semester {semester}</h2>
+        <div className="screen-actions">
+          <button type="button" className="button is-quiet is-clear" aria-label="Clear marks" disabled={!onClear} onClick={onClear}>
+            Clear
+          </button>
+          <Link className="button" to={PATHS.choose} onClick={onChangeSelection}>Change</Link>
         </div>
-        <button type="button" className="button" onClick={onChangeSelection}>Change</button>
+        <p>{description}</p>
       </div>
 
       <div className="filling">

@@ -134,5 +134,19 @@
     }
   ],
   "framework": "vite",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/choose-semester",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/overall-cgpa",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/notes",
+      "destination": "/index.html"
+    }
+  ]
 }

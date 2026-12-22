@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import CloseButton from "./CloseButton.jsx";
 
 const GRADE_TABLE = [
   ["80% and above", "10", "O"],
@@ -41,7 +42,7 @@ export default function FormulaModal({ open, onClose }) {
       <div className="guide-body">
         <div className="guide-head">
           <h2 id="guide-title">How it's calculated</h2>
-          <button type="button" className="button" onClick={onClose}>Close</button>
+          <CloseButton label="Close" onClick={onClose} />
         </div>
 
         <dl className="formulas">

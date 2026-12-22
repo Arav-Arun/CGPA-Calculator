@@ -1,15 +1,24 @@
 /**
  * localStorage persistence.
  *
- * Stored blob (unchanged from v1, so existing users keep their data):
- *   { batch, branch, semester, marks, cgpa }
- *   - marks: { [subjectId]: { field: value, ..., highest, elective } }
+ * Stored blob:
+ *   { batch, branch, semester, marksBySemester, cgpa }
+ *   - marksBySemester: { "batch|branch|semester": marks }, one entry per semester
+ *     marks: { [subjectId]: { field: value, ..., highest, elective } }
  *   - cgpa:  { "1": { sgpa, credits }, ... "8": { ... } }
+ * Older blobs hold a single `marks` for the selected semester; it is read as that
+ * semester's entry, so existing users keep their data.
  */
 
-const KEY = "cgpaCalcState";
+export const KEY = "cgpaCalcState";
 const LEGACY_KEY = "cgpaProfiles";
 const SEMESTERS = 8;
+
+/** Identifies one semester of one branch and batch. */
+export const keyOf = (sel) => (sel ? `${sel.batch}|${sel.branch}|${sel.semester}` : null);
+
+export const hasMarks = (marks = {}) =>
+  Object.values(marks).some((entry) => Object.values(entry).some(Boolean));
 
 export const emptyCgpa = () =>
   Array.from({ length: SEMESTERS }, () => ({ sgpa: "", credits: "" }));
@@ -81,21 +90,18 @@ export function loadState() {
   return {
     selection,
     committed: hasSelection ? selection : null,
-    marks: data.marks || {},
+    marksBySemester: data.marksBySemester ?? (hasSelection ? { [keyOf(selection)]: data.marks || {} } : {}),
     cgpa,
   };
 }
 
-/**
- * Persist the parts of state worth keeping. Marks belong to whichever selection
- * is loaded in the calculator (`committed`), so both are written together.
- */
-export function saveState({ committed, marks, cgpa }) {
+/** Persist the parts of state worth keeping. */
+export function saveState({ committed, marksBySemester, cgpa }) {
   const data = {
     batch: committed?.batch ?? null,
     branch: committed?.branch ?? null,
     semester: committed ? Number(committed.semester) : null,
-    marks: committed ? marks : {},
+    marksBySemester,
     cgpa: cgpa.reduce((acc, row, i) => ({ ...acc, [i + 1]: row }), {}),
   };
   try {

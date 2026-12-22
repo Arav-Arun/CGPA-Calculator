@@ -1,63 +1,100 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Selection from "../screens/Selection.jsx";
 import Sgpa from "../screens/Sgpa.jsx";
 import Cgpa from "../screens/Cgpa.jsx";
 import Notes from "../screens/Notes.jsx";
 import FormulaModal from "./FormulaModal.jsx";
+import UndoBar from "./UndoBar.jsx";
+import { Link, navigate, PATHS, useRoute } from "./router.jsx";
 import { getSubjects, branchFullName } from "../subjects/index.js";
-import { loadState, saveState, migrateSplitMarks } from "../core/storage.js";
+import { KEY, emptyCgpa, hasMarks, keyOf, loadState, saveState, migrateSplitMarks } from "../core/storage.js";
 
 const TABS = [
-  { id: "sgpa", label: "CGPA" },
-  { id: "cgpa", label: "Overall CGPA" },
-  { id: "notes", label: "Notes" },
+  { label: "SGPA", to: PATHS.sgpa, routes: ["sgpa", "choose"] },
+  { label: "Overall CGPA", to: PATHS.cgpa, routes: ["cgpa"] },
+  { label: "Notes", to: PATHS.notes, routes: ["notes"] },
 ];
-const keyOf = (sel) => (sel ? `${sel.batch}|${sel.branch}|${sel.semester}` : null);
+const NO_SELECTION = { batch: "", branch: "", semester: "" };
+const NO_MARKS = {};
 
-const initial = loadState();
-if (initial.committed) {
-  const initialSubjects = getSubjects(
-    initial.committed.branch,
-    Number(initial.committed.semester),
-    initial.committed.batch,
+/** Saved state, with every semester's marks brought up to date with the current subjects. */
+function restore() {
+  const state = loadState();
+  const marksBySemester = Object.fromEntries(
+    Object.entries(state.marksBySemester).map(([key, marks]) => {
+      const [batch, branch, semester] = key.split("|");
+      const subjects = getSubjects(branch, Number(semester), batch);
+      return [key, subjects ? migrateSplitMarks(subjects, marks) : marks];
+    }),
   );
-  if (initialSubjects) initial.marks = migrateSplitMarks(initialSubjects, initial.marks);
+  return { ...state, marksBySemester };
 }
 
+const initial = restore();
+
 export default function App() {
-  const [tab, setTab] = useState("sgpa");
-  // The SGPA tab remembers whether you were choosing a semester or entering marks.
-  const [sgpaView, setSgpaView] = useState("selection");
+  const route = useRoute();
   const [selection, setSelection] = useState(initial.selection);
   const [committed, setCommitted] = useState(initial.committed);
-  const [marks, setMarks] = useState(initial.marks);
+  const [marksBySemester, setMarksBySemester] = useState(initial.marksBySemester);
   const [cgpa, setCgpa] = useState(initial.cgpa);
   const [selectionError, setSelectionError] = useState("");
   const [showModal, setShowModal] = useState(false);
+  // What the last Clear removed: { message, before }.
+  const [cleared, setCleared] = useState(null);
+  // Bumped when a screen's values are cleared or restored, so it also drops its results and errors.
+  const [resets, setResets] = useState(0);
 
-  // Subjects currently loaded in the SGPA calculator (marks belong to these).
+  // Subjects currently loaded in the SGPA calculator.
   const subjects = useMemo(
     () => (committed ? getSubjects(committed.branch, Number(committed.semester), committed.batch) : null),
     [committed],
   );
+  const committedKey = keyOf(committed);
+  const marks = marksBySemester[committedKey] ?? NO_MARKS;
+
+  // The state storage already holds. Only this tab's own edits are written, never
+  // what it has just read, or a background tab could put old values back.
+  const stored = useRef(initial);
 
   // Debounced auto-save: one write per burst of edits, from any screen.
   useEffect(() => {
-    const id = setTimeout(() => saveState({ committed, marks, cgpa }), 500);
+    const last = stored.current;
+    if (last.committed === committed && last.marksBySemester === marksBySemester && last.cgpa === cgpa) return;
+    const id = setTimeout(() => saveState({ committed, marksBySemester, cgpa }), 500);
     return () => clearTimeout(id);
-  }, [committed, marks, cgpa]);
+  }, [committed, marksBySemester, cgpa]);
 
-  const screen = tab === "sgpa" ? sgpaView : tab;
-
-  // Start each new screen at the top with focus on its heading, so keyboard and
-  // screen reader users land on the content that just changed.
-  const shownScreen = useRef(screen);
+  // Follow edits made in another tab.
   useEffect(() => {
-    if (shownScreen.current === screen) return;
-    shownScreen.current = screen;
-    window.scrollTo(0, 0);
+    const onStorage = (e) => {
+      if (e.key !== KEY) return;
+      const state = restore();
+      stored.current = state;
+      setCommitted(state.committed);
+      setMarksBySemester(state.marksBySemester);
+      setCgpa(state.cgpa);
+      setCleared(null);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // First visits start on the picker, returning students on their marks.
+  let screen = route.name;
+  if (screen === "sgpa") screen = subjects ? "marks" : "choose";
+
+  // Focus each new screen's heading, so keyboard and screen reader users land on
+  // the content that just changed.
+  const place = `${screen}|${route.folder}`;
+  const shownPlace = useRef(place);
+  useEffect(() => {
+    if (shownPlace.current === place) return;
+    shownPlace.current = place;
+    setCleared(null);
     document.querySelector("main h2")?.focus({ preventScroll: true });
-  }, [screen]);
+  }, [place]);
 
   const updateSelection = (field, value) => {
     setSelection((prev) => ({ ...prev, [field]: value }));
@@ -73,48 +110,86 @@ export default function App() {
       return setSelectionError("Data for this combination is not available yet");
     }
 
-    // Switching to a different combination starts its marks fresh.
-    if (keyOf(selection) !== keyOf(committed)) setMarks({});
     setCommitted({ batch, branch, semester });
     setSelectionError("");
-    setSgpaView("marks");
+    // On a first visit the picker is shown at "/", so give it its own address for Back.
+    if (route.name !== "choose") navigate(PATHS.choose, { replace: true });
+    navigate(PATHS.sgpa);
   };
 
-  // Committed marks are kept, so re-picking the same combination restores them.
-  const changeSelection = () => {
+  const startChanging = () => {
     setSelection(committed);
     setSelectionError("");
-    setSgpaView("selection");
   };
 
-  // Picking a different semester starts fresh; warn before that discards anything.
-  const clearsMarks =
-    Boolean(committed && selection.batch && selection.branch && selection.semester) &&
-    keyOf(selection) !== keyOf(committed) &&
-    Object.values(marks).some((entry) => Object.values(entry).some(Boolean));
+  const updateMark = (subjectId, field, value) => {
+    setCleared(null);
+    setMarksBySemester((prev) => {
+      const current = prev[committedKey] ?? {};
+      return { ...prev, [committedKey]: { ...current, [subjectId]: { ...current[subjectId], [field]: value } } };
+    });
+  };
 
-  const updateMark = (subjectId, field, value) =>
-    setMarks((prev) => ({ ...prev, [subjectId]: { ...prev[subjectId], [field]: value } }));
-
-  const updateCgpa = (index, field, value) =>
+  const updateCgpa = (index, field, value) => {
+    setCleared(null);
     setCgpa((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
+  };
+
+  const rememberForUndo = (message) =>
+    setCleared({ message, before: { selection, committed, marksBySemester, cgpa } });
+
+  const clearMarks = () => {
+    rememberForUndo(`Semester ${committed.semester} marks cleared`);
+    setMarksBySemester(({ [committedKey]: _, ...others }) => others);
+    setResets((n) => n + 1);
+  };
+
+  const clearCgpaRow = (index) => {
+    rememberForUndo(`Semester ${index + 1} cleared`);
+    setCgpa((prev) => prev.map((row, i) => (i === index ? { sgpa: "", credits: "" } : row)));
+  };
+
+  const clearCgpa = () => {
+    rememberForUndo("All semesters cleared");
+    setCgpa(emptyCgpa());
+    setResets((n) => n + 1);
+  };
+
+  const clearEverything = () => {
+    rememberForUndo("All marks and CGPA cleared");
+    setSelection(NO_SELECTION);
+    setCommitted(null);
+    setMarksBySemester({});
+    setCgpa(emptyCgpa());
+    setSelectionError("");
+  };
+
+  const undoClear = () => {
+    const { before } = cleared;
+    flushSync(() => {
+      setSelection(before.selection);
+      setCommitted(before.committed);
+      setMarksBySemester(before.marksBySemester);
+      setCgpa(before.cgpa);
+      setCleared(null);
+      setResets((n) => n + 1);
+    });
+    document.querySelector("main h2")?.focus({ preventScroll: true });
+  };
+
+  const hasAnything = Object.values(marksBySemester).some(hasMarks) || cgpa.some((row) => row.sgpa || row.credits);
 
   return (
     <>
       <a className="skip-link" href="#main">Skip to content</a>
 
       <header className="app-bar">
-        <h1>KJSSE CGPA Calculator</h1>
+        <h1><img src="/favicon.svg" alt="" width="28" height="28" />KJSSE Toolkit</h1>
         <nav className="tabs" aria-label="Main">
-          {TABS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              aria-current={tab === id ? "page" : undefined}
-              onClick={() => setTab(id)}
-            >
+          {TABS.map(({ label, to, routes }) => (
+            <Link key={label} to={to} aria-current={routes.includes(route.name) ? "page" : undefined}>
               {label}
-            </button>
+            </Link>
           ))}
         </nav>
         <button type="button" className="button is-quiet" aria-haspopup="dialog" onClick={() => setShowModal(true)}>
@@ -123,31 +198,40 @@ export default function App() {
       </header>
 
       <main id="main" tabIndex={-1}>
-        {screen === "notes" && <Notes />}
+        {screen === "notes" && <Notes key={route.folder} folder={route.folder} />}
 
-        {screen === "selection" && (
+        {screen === "choose" && (
           <Selection
             selection={selection}
             onChange={updateSelection}
             onProceed={proceedToSgpa}
             error={selectionError}
-            clearsMarks={clearsMarks}
+            hasSavedMarks={hasMarks(marksBySemester[keyOf(selection)])}
+            onClearEverything={hasAnything ? clearEverything : undefined}
           />
         )}
 
-        {screen === "marks" && subjects && (
+        {screen === "marks" && (
           <Sgpa
+            key={`${committedKey}|${resets}`}
             subjects={subjects}
             semester={committed.semester}
             description={`${branchFullName(committed.branch)}, batch ${committed.batch}`}
             marks={marks}
             onMarkChange={updateMark}
-            onChangeSelection={changeSelection}
+            onChangeSelection={startChanging}
+            onClear={hasMarks(marks) ? clearMarks : undefined}
           />
         )}
 
-        {screen === "cgpa" && <Cgpa cgpa={cgpa} onCgpaChange={updateCgpa} />}
+        {screen === "cgpa" && (
+          <Cgpa key={resets} cgpa={cgpa} onCgpaChange={updateCgpa} onClearRow={clearCgpaRow} onClearAll={clearCgpa} />
+        )}
       </main>
+
+      {cleared && (
+        <UndoBar key={cleared.message} message={cleared.message} onUndo={undoClear} onDismiss={() => setCleared(null)} />
+      )}
 
       <footer>
         <p>Made by <a href="https://aravarun.in/">Arav Arun</a></p>

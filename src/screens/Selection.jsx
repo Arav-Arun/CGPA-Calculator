@@ -23,7 +23,7 @@ function Picker({ name, label, value, options, onChange }) {
   );
 }
 
-export default function Selection({ selection, onChange, onProceed, error, clearsMarks }) {
+export default function Selection({ selection, onChange, onProceed, error, hasSavedMarks, onClearEverything }) {
   const batches = selection.batch ? [selection.batch] : BATCHES;
   const branches = selection.branch ? [selection.branch] : BRANCH_IDS;
 
@@ -50,7 +50,10 @@ export default function Selection({ selection, onChange, onProceed, error, clear
 
       <button type="submit" className="button is-primary">Enter marks</button>
       <p className="is-error" role="alert">{error}</p>
-      {!error && clearsMarks && <p className="note">This clears the marks you entered for your other semester.</p>}
+      {!error && hasSavedMarks && <p className="note">Your saved marks for this semester will open.</p>}
+      {onClearEverything && (
+        <button type="button" className="button is-quiet" onClick={onClearEverything}>Clear all saved data</button>
+      )}
     </form>
   );
 }
