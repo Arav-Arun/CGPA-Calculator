@@ -23,7 +23,7 @@ export function getGradePoint(pct) {
 /** The denominator: the override if valid, else the subject default. */
 const highestOf = (subject, entry) => {
   const override = parseFloat(entry.highest);
-  return isNaN(override) || override === 0 ? subject.defaultHighest : override;
+  return isNaN(override) || override <= 0 ? subject.defaultHighest : override;
 };
 
 /** Display name for a subject — the picked elective wins if there is one. */
@@ -40,14 +40,14 @@ export function calcSubject(subject, entry = {}) {
   for (const { name, max } of subject.fields) {
     const value = parseFloat(entry[name]);
     if (isNaN(value) || value < 0 || value > max) {
-      return { valid: false, error: "Fill all fields correctly !" };
+      return { valid: false, error: "Fill all fields correctly." };
     }
     total += value;
   }
 
   const highest = highestOf(subject, entry);
   if (highest > subject.defaultHighest) {
-    return { valid: false, error: `Highest marks cannot exceed ${subject.defaultHighest} !` };
+    return { valid: false, error: `Highest marks cannot exceed ${subject.defaultHighest}.` };
   }
 
   const percentage = (total / highest) * 100;
@@ -110,9 +110,9 @@ export function calcSgpa(subjects, marks, semester) {
   return {
     ok: true,
     value: sgpa,
-    report: report(`Semester ${semester} SGPA:`, sgpa, "Subject Breakdown:",
-      ["Subject", "Grade Point", "Credits", "Credit Points"], rows,
-      [["Total Credit Points", points.toFixed(2)], ["Total Credits", credits], ["SGPA", sgpa.toFixed(2)]]),
+    report: report(`Semester ${semester} SGPA`, sgpa, "Subject breakdown",
+      ["Subject", "Pointer", "Credits", "Credit points"], rows,
+      [["Total credit points", points.toFixed(2)], ["Total credits", credits], ["SGPA", sgpa.toFixed(2)]]),
   };
 }
 
@@ -133,15 +133,15 @@ export function calcCgpa(semesters) {
     credits += cr;
     rows.push([`Semester ${i + 1}`, sgpa.toFixed(2), cr, (sgpa * cr).toFixed(2)]);
   });
-  if (rows.length === 0) return { ok: false, error: "Please enter at least one semester's data" };
+  if (rows.length === 0) return { ok: false, error: "Add at least one semester" };
 
   const cgpa = points / credits;
   return {
     ok: true,
     value: cgpa,
-    report: report("Overall CGPA:", cgpa, "Semester Breakdown:",
-      ["Semester", "SGPA", "Credits", "Credit Points"], rows,
-      [["Total Credit Points", points.toFixed(2)], ["Total Credits", credits],
-       ["Semesters Included", rows.length], ["CGPA", cgpa.toFixed(2)]]),
+    report: report("Overall CGPA", cgpa, "Semester breakdown",
+      ["Semester", "SGPA", "Credits", "Credit points"], rows,
+      [["Total credit points", points.toFixed(2)], ["Total credits", credits],
+       ["Semesters included", rows.length], ["CGPA", cgpa.toFixed(2)]]),
   };
 }

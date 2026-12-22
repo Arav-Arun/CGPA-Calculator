@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Selection from "../screens/Selection.jsx";
 import Sgpa from "../screens/Sgpa.jsx";
 import Cgpa from "../screens/Cgpa.jsx";
+import Notes from "../screens/Notes.jsx";
 import FormulaModal from "./FormulaModal.jsx";
 import { getSubjects, branchFullName } from "../subjects/index.js";
 import { loadState, saveState, migrateSplitMarks } from "../core/storage.js";
 
-const EMPTY_SELECTION = { batch: "", branch: "", semester: "" };
+const TABS = [
+  { id: "sgpa", label: "CGPA" },
+  { id: "cgpa", label: "Overall CGPA" },
+  { id: "notes", label: "Notes" },
+];
 const keyOf = (sel) => (sel ? `${sel.batch}|${sel.branch}|${sel.semester}` : null);
 
 const initial = loadState();
@@ -20,7 +25,9 @@ if (initial.committed) {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState("selection");
+  const [tab, setTab] = useState("sgpa");
+  // The SGPA tab remembers whether you were choosing a semester or entering marks.
+  const [sgpaView, setSgpaView] = useState("selection");
   const [selection, setSelection] = useState(initial.selection);
   const [committed, setCommitted] = useState(initial.committed);
   const [marks, setMarks] = useState(initial.marks);
@@ -40,9 +47,16 @@ export default function App() {
     return () => clearTimeout(id);
   }, [committed, marks, cgpa]);
 
-  // The selection screen is a centered card; the calculators are full width.
+  const screen = tab === "sgpa" ? sgpaView : tab;
+
+  // Start each new screen at the top with focus on its heading, so keyboard and
+  // screen reader users land on the content that just changed.
+  const shownScreen = useRef(screen);
   useEffect(() => {
-    document.body.classList.toggle("body-centered", screen === "selection");
+    if (shownScreen.current === screen) return;
+    shownScreen.current = screen;
+    window.scrollTo(0, 0);
+    document.querySelector("main h2")?.focus({ preventScroll: true });
   }, [screen]);
 
   const updateSelection = (field, value) => {
@@ -63,24 +77,21 @@ export default function App() {
     if (keyOf(selection) !== keyOf(committed)) setMarks({});
     setCommitted({ batch, branch, semester });
     setSelectionError("");
-    setScreen("sgpa");
+    setSgpaView("marks");
   };
 
-  // Clears the live selection but keeps committed marks, so re-picking the same
-  // combination restores them (subject IDs repeat across branches).
+  // Committed marks are kept, so re-picking the same combination restores them.
   const changeSelection = () => {
-    setSelection(EMPTY_SELECTION);
+    setSelection(committed);
     setSelectionError("");
-    setScreen("selection");
+    setSgpaView("selection");
   };
 
-  const backToSgpa = () => {
-    if (committed && getSubjects(committed.branch, Number(committed.semester), committed.batch)) {
-      setScreen("sgpa");
-    } else {
-      changeSelection();
-    }
-  };
+  // Picking a different semester starts fresh; warn before that discards anything.
+  const clearsMarks =
+    Boolean(committed && selection.batch && selection.branch && selection.semester) &&
+    keyOf(selection) !== keyOf(committed) &&
+    Object.values(marks).some((entry) => Object.values(entry).some(Boolean));
 
   const updateMark = (subjectId, field, value) =>
     setMarks((prev) => ({ ...prev, [subjectId]: { ...prev[subjectId], [field]: value } }));
@@ -90,54 +101,57 @@ export default function App() {
 
   return (
     <>
-      <div id="app-container" className={screen === "selection" ? "main-card" : ""}>
-        <header className="banner">
-          <h1>KJSSE CGPA Calculator</h1>
-          <div className="header-actions">
-            <button className="view-formula-button" onClick={() => setShowModal(true)}>View Formula</button>
-          </div>
-        </header>
+      <a className="skip-link" href="#main">Skip to content</a>
 
-        <main>
-          {screen === "selection" && (
-            <Selection
-              selection={selection}
-              onChange={updateSelection}
-              onProceedSgpa={proceedToSgpa}
-              onProceedCgpa={() => setScreen("cgpa")}
-              error={selectionError}
-            />
-          )}
+      <header className="app-bar">
+        <h1>KJSSE CGPA Calculator</h1>
+        <nav className="tabs" aria-label="Main">
+          {TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <button type="button" className="button is-quiet" aria-haspopup="dialog" onClick={() => setShowModal(true)}>
+          Formula
+        </button>
+      </header>
 
-          {screen === "sgpa" && subjects && (
-            <Sgpa
-              subjects={subjects}
-              semester={committed.semester}
-              breadcrumb={`Batch ${committed.batch} | ${branchFullName(committed.branch)} | Semester ${committed.semester}`}
-              marks={marks}
-              onMarkChange={updateMark}
-              onChangeSelection={changeSelection}
-              onGoCgpa={() => setScreen("cgpa")}
-            />
-          )}
+      <main id="main" tabIndex={-1}>
+        {screen === "notes" && <Notes />}
 
-          {screen === "cgpa" && (
-            <Cgpa
-              cgpa={cgpa}
-              onCgpaChange={updateCgpa}
-              onBackToSelection={changeSelection}
-              onBackToSgpa={backToSgpa}
-            />
-          )}
-        </main>
+        {screen === "selection" && (
+          <Selection
+            selection={selection}
+            onChange={updateSelection}
+            onProceed={proceedToSgpa}
+            error={selectionError}
+            clearsMarks={clearsMarks}
+          />
+        )}
 
-        <footer>
-          <p>
-            Made with ❤️ by{" "}
-            <a href="https://aravarun.in" style={{ textDecoration: "underline" }}>Arav Arun</a>
-          </p>
-        </footer>
-      </div>
+        {screen === "marks" && subjects && (
+          <Sgpa
+            subjects={subjects}
+            semester={committed.semester}
+            description={`${branchFullName(committed.branch)}, batch ${committed.batch}`}
+            marks={marks}
+            onMarkChange={updateMark}
+            onChangeSelection={changeSelection}
+          />
+        )}
+
+        {screen === "cgpa" && <Cgpa cgpa={cgpa} onCgpaChange={updateCgpa} />}
+      </main>
+
+      <footer>
+        <p>Made by <a href="https://aravarun.in/">Arav Arun</a></p>
+      </footer>
 
       <FormulaModal open={showModal} onClose={() => setShowModal(false)} />
     </>

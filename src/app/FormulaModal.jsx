@@ -1,102 +1,77 @@
+import { useEffect, useRef } from "react";
+
 const GRADE_TABLE = [
-  ["80% and above", "10", "O (Outstanding)"],
-  ["70% – 79%", "9", "A+ (Excellent)"],
-  ["60% – 69%", "8", "A (Very Good)"],
-  ["55% – 59%", "7", "B+ (Good)"],
-  ["50% – 54%", "6", "B (Above Average)"],
-  ["45% – 49%", "5", "C (Average)"],
+  ["80% and above", "10", "O"],
+  ["70% – 79%", "9", "A+"],
+  ["60% – 69%", "8", "A"],
+  ["55% – 59%", "7", "B+"],
+  ["50% – 54%", "6", "B"],
+  ["45% – 49%", "5", "C"],
   ["40% – 44%", "4", "P (Pass)"],
   ["Below 40%", "0", "F (Fail)"],
 ];
 
+const FORMULAS = [
+  ["Percentage", "Your total / Highest marks × 100", "85 / 100 × 100 = 85%, so pointer 10"],
+  ["Credit points", "Pointer × Subject credits", "10 × 4 = 40"],
+  ["SGPA", "Total credit points / Total credits", "200 / 22 = 9.09"],
+  ["CGPA", "Sum of (SGPA × Credits) / Total credits", "(9.0 × 21 + 9.5 × 20) / 41 = 9.24"],
+];
+
+/** Native <dialog>: the browser handles the focus trap, Escape and focus return. */
 export default function FormulaModal({ open, onClose }) {
-  if (!open) return null;
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
 
   return (
-    <div
-      className="modal-overlay show"
+    <dialog
+      ref={ref}
+      className="guide"
+      aria-labelledby="guide-title"
+      onClose={onClose}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-content">
-        <button className="close-modal-button" onClick={onClose}>X</button>
-
-        <h2>SGPA Calculation Guide</h2>
-
-        <div className="modal-section">
-          <h3>Grade Point Conversion Table:</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>% Marks</th>
-                <th>Grade Point</th>
-                <th>Grade</th>
-              </tr>
-            </thead>
-            <tbody>
-              {GRADE_TABLE.map(([marks, point, grade]) => (
-                <tr key={point}>
-                  <td>{marks}</td>
-                  <td><strong>{point}</strong></td>
-                  <td>{grade}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="guide-body">
+        <div className="guide-head">
+          <h2 id="guide-title">How it's calculated</h2>
+          <button type="button" className="button" onClick={onClose}>Close</button>
         </div>
 
-        <div className="modal-section">
-          <h3>Calculation Steps:</h3>
+        <dl className="formulas">
+          {FORMULAS.map(([name, formula, example]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{formula}<small>Example: {example}</small></dd>
+            </div>
+          ))}
+        </dl>
 
-          <div className="calculation-step">
-            <h4>For Theory Subjects (with IA, MSE, ESE):</h4>
-            <code>Step 1: Total = IA + MSE + ESE</code>
-            <p><strong>Example:</strong> 18 + 25 + 42 = 85 marks</p>
-            <code>Step 2: Percentage = (Total / Highest Marks) × 100</code>
-            <p><strong>Example:</strong> (85 / 100) × 100 = 85%</p>
-            <code>Step 3: Grade Point = Based on percentage (see table)</code>
-            <p><strong>Example:</strong> 85% = Grade Point 10</p>
-          </div>
+        <table>
+          <caption>Grade scale</caption>
+          <thead>
+            <tr><th scope="col">Marks</th><th scope="col">Pointer</th><th scope="col">Grade</th></tr>
+          </thead>
+          <tbody>
+            {GRADE_TABLE.map(([marks, point, grade]) => (
+              <tr key={point}><th scope="row">{marks}</th><td>{point}</td><td>{grade}</td></tr>
+            ))}
+          </tbody>
+        </table>
 
-          <div className="calculation-step">
-            <h4>For Tutorial/Lab Subjects (CA or Lab marks only):</h4>
-            <code>Step 1: Total = CA or Lab marks</code>
-            <p><strong>Example:</strong> 45 out of 50</p>
-            <code>Step 2: Percentage = (Total / Highest Marks) × 100</code>
-            <p><strong>Example:</strong> (45 / 50) × 100 = 90%</p>
-            <code>Step 3: Grade Point = Based on percentage (see table)</code>
-            <p><strong>Example:</strong> 90% = Grade Point 10</p>
-          </div>
-
-          <div className="calculation-step">
-            <h4>Calculate Credit Points for Each Subject:</h4>
-            <code>Credit Points = Grade Point × Subject Credits</code>
-            <p><strong>Example:</strong> 10 × 4 = 40 credit points</p>
-          </div>
-
-          <div className="calculation-step highlight-step">
-            <h4>Final Step: Calculate Overall SGPA</h4>
-            <code>SGPA = Total Credit Points / Total Credits</code>
-            <p><strong>Example:</strong> 200 / 22 = 9.09</p>
-          </div>
-
-          <div className="calculation-step highlight-step">
-            <h4>Calculate Overall CGPA</h4>
-            <code>CGPA = (SGPA1×Credits1 + SGPA2×Credits2 + ... + SGPA8×Credits8) / Total Credits</code>
-            <p><strong>Example:</strong> (9.0×21 + 9.5×20 + 8.8×22 + 9.2×21) / 84 = 9.13</p>
-          </div>
-        </div>
-
-        <div className="modal-section">
-          <h3>Note:</h3>
-          <ul className="important-notes">
-            <li>You need at least 40% in each component to pass</li>
-            <li>60% of total credits needed in First Year</li>
-            <li>ESE and CA are separate passing heads for theory courses</li>
-          </ul>
-        </div>
+        <h3>Passing rules</h3>
+        <ul className="rules">
+          <li>You need at least 40% in each component to pass.</li>
+          <li>You need 60% of total credits in First Year.</li>
+          <li>ESE and CA are separate passing heads for theory courses.</li>
+        </ul>
       </div>
-    </div>
+    </dialog>
   );
 }

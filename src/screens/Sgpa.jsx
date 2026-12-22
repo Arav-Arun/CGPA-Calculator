@@ -1,35 +1,41 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { calcSubject, predictEse, calcSgpa } from "../core/gpa.js";
-import { useResult, Output } from "./Result.jsx";
+import { useResult, ActionBar, ResultCard } from "./Result.jsx";
+import Field from "../app/Field.jsx";
 
-/** One line of the "marks needed in ESE" hint. */
-function Prediction({ part }) {
-  if (part.kind === "fail") return <span className="predict-fail">{part.pointer} Pt not possible</span>;
-  if (part.kind === "secured") return <span className="predict-success">Already secured {part.pointer} Pointer!</span>;
-  return (
-    <>
-      Need <strong>{part.need}</strong>/{part.max} in ESE for {part.pointer} Pt
-    </>
-  );
+/** "42 in ESE for a 10", or why that pointer is already settled. */
+const predictionText = ({ kind, need, pointer }) => {
+  if (kind === "fail") return `${pointer} not possible`;
+  if (kind === "secured") return `${pointer} secured`;
+  return `${need} in ESE for a ${pointer}`;
+};
+
+/** Out-of-range marks are flagged straight away, blanks only after submitting. */
+function markError(value = "", max, submitted) {
+  if (value === "") return submitted ? "Enter marks" : "";
+  const n = parseFloat(value);
+  return n >= 0 && n <= max ? "" : `0 to ${max} only`;
 }
 
-function SubjectCard({ subject, entry, revealed, onChange, onCalculate }) {
+function SubjectCard({ subject, entry, submitted, onChange }) {
+  const id = useId();
+  const [asked, setAsked] = useState(false);
   const result = useMemo(() => calcSubject(subject, entry), [subject, entry]);
   const prediction = useMemo(() => predictEse(subject, entry), [subject, entry]);
 
   return (
-    <div className="subject-card">
-      <h3>{subject.name}</h3>
+    <div className="card subject" role="group" aria-labelledby={`${id}-name`}>
+      <h3 id={`${id}-name`}>{subject.name}</h3>
 
       {subject.hasOptions && subject.options && (
-        <div className="input-group">
-          <label>Select Elective Course</label>
+        <div className="field">
+          <label htmlFor={`${id}-elective`}>Elective</label>
           <select
-            className="elective-dropdown"
+            id={`${id}-elective`}
             value={entry.elective ?? ""}
             onChange={(e) => onChange("elective", e.target.value)}
           >
-            <option value="">-- Choose Your Elective --</option>
+            <option value="">Choose your elective</option>
             {subject.options.map((opt) => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
@@ -38,102 +44,90 @@ function SubjectCard({ subject, entry, revealed, onChange, onCalculate }) {
       )}
 
       {subject.fields.map((field) => (
-        <div className="input-group" key={field.name}>
-          <label>{field.label} (out of {field.max})</label>
-          <input
-            type="number"
-            min="0"
-            max={field.max}
-            step="1"
-            placeholder="Enter marks"
-            value={entry[field.name] ?? ""}
-            onChange={(e) => onChange(field.name, e.target.value)}
-          />
-          {field.name === "ese" && prediction && (
-            <div className="prediction-text">
-              <Prediction part={prediction.p10} /> | <Prediction part={prediction.p9} />
-            </div>
-          )}
-        </div>
+        <Field
+          key={field.name}
+          label={field.label}
+          max={field.max}
+          step="any"
+          placeholder="Enter marks"
+          value={entry[field.name] ?? ""}
+          error={markError(entry[field.name], field.max, submitted || asked)}
+          quietError={(entry[field.name] ?? "") === ""}
+          onChange={(e) => onChange(field.name, e.target.value)}
+        />
       ))}
 
-      <div className="input-group">
-        <label>Highest Total Marks (Out of {subject.defaultHighest})</label>
-        <input
-          type="number"
-          min="0"
-          max={subject.defaultHighest}
-          step="1"
-          placeholder={`Leave blank to assume ${subject.defaultHighest}`}
-          value={entry.highest ?? ""}
-          onChange={(e) => onChange("highest", e.target.value)}
-        />
-      </div>
+      <Field
+        label="Highest total marks"
+        max={subject.defaultHighest}
+        step="any"
+        placeholder={`Leave blank to assume ${subject.defaultHighest}`}
+        value={entry.highest ?? ""}
+        error={parseFloat(entry.highest) > subject.defaultHighest ? `${subject.defaultHighest} or less` : ""}
+        onChange={(e) => onChange("highest", e.target.value)}
+      />
 
-      <button className="calculate-subject-button" onClick={onCalculate}>Calculate Subject Pointer</button>
-
-      {revealed && (
-        <div className="subject-result" style={{ display: "block" }}>
-          {result.valid ? (
-            <>
-              <strong>Total Marks:</strong> {result.total.toFixed(2)}/{result.highest.toFixed(2)}
-              <br />
-              <strong>Percentage:</strong> {result.percentage.toFixed(2)}%
-              <br />
-              <strong>Subject Pointer:</strong> {result.gradePoint}
-            </>
-          ) : (
-            <strong style={{ color: "#ff6b6b" }}>{result.error}</strong>
-          )}
-        </div>
+      {prediction && (
+        <p className="note">{predictionText(prediction.p10)}, {predictionText(prediction.p9)}</p>
       )}
+
+      <button type="button" className="button is-subject" onClick={() => setAsked(true)}>
+        Calculate Subject Pointer
+      </button>
+
+      {/* Always present, so screen readers announce the result when it appears. */}
+      <div role="status">
+        {(asked || submitted) && result.valid && (
+          <dl className="subject-result">
+            <div><dt>Total marks</dt><dd>{result.total} / {result.highest}</dd></div>
+            <div><dt>Percentage</dt><dd>{result.percentage.toFixed(2)}%</dd></div>
+            <div className="is-pointer"><dt>Subject pointer</dt><dd>{result.gradePoint}</dd></div>
+          </dl>
+        )}
+        {asked && !result.valid && <p className="is-error">{result.error}</p>}
+      </div>
     </div>
   );
 }
 
-export default function Sgpa({ subjects, semester, breadcrumb, marks, onMarkChange, onChangeSelection, onGoCgpa }) {
-  const [revealed, setRevealed] = useState({});
-  const { result, error, ref, submit } = useResult();
+export default function Sgpa({ subjects, semester, description, marks, onMarkChange, onChangeSelection }) {
+  const outcome = useMemo(() => calcSgpa(subjects, marks, semester), [subjects, marks, semester]);
+  const left = useMemo(
+    () => subjects.filter((s) => !calcSubject(s, marks[s.id]).valid).length,
+    [subjects, marks],
+  );
+  const { submitted, ref, submit } = useResult(outcome);
 
-  const calculate = () => {
-    // Mirror the classic behaviour: reveal every card's result at once.
-    setRevealed(Object.fromEntries(subjects.map((s) => [s.id, true])));
-    submit(calcSgpa(subjects, marks, semester));
-  };
+  let status = `${subjects.length - left} of ${subjects.length} filled`;
+  if (submitted) status = outcome.ok ? `SGPA ${outcome.report.value}` : `${left} left to fill`;
 
   return (
-    <div className="calculator-screen">
-      <div className="breadcrumb">
-        <span>{breadcrumb}</span>
-        <div className="breadcrumb-buttons">
-          <button className="change-selection-button" onClick={onChangeSelection}>Change Selection</button>
-          <button className="cgpa-calculator-button-small" onClick={onGoCgpa}>Calculate Overall CGPA</button>
+    <>
+      <div className="screen-head">
+        <div>
+          <h2 tabIndex={-1}>Semester {semester}</h2>
+          <p>{description}</p>
         </div>
+        <button type="button" className="button" onClick={onChangeSelection}>Change</button>
       </div>
 
-      <div className="info-box">
-        <p>1. Enter marks for each subject and click "Calculate Subject Pointer"</p>
-        <p>2. Then click "Calculate Overall SGPA" to get overall SGPA</p>
+      <div className="filling">
+        <div className="cards">
+          {subjects.map((subject) => (
+            <SubjectCard
+              key={subject.id}
+              subject={subject}
+              entry={marks[subject.id] ?? {}}
+              submitted={submitted}
+              onChange={(field, value) => onMarkChange(subject.id, field, value)}
+            />
+          ))}
+        </div>
+
+        <ActionBar status={status} isError={submitted && !outcome.ok} action="Calculate SGPA" onAction={submit} />
       </div>
 
-      <div className="subjects-grid">
-        {subjects.map((subject) => (
-          <SubjectCard
-            key={subject.id}
-            subject={subject}
-            entry={marks[subject.id] ?? {}}
-            revealed={!!revealed[subject.id]}
-            onChange={(field, value) => onMarkChange(subject.id, field, value)}
-            onCalculate={() => setRevealed((r) => ({ ...r, [subject.id]: true }))}
-          />
-        ))}
-      </div>
-
-      <div className="calculate-sgpa-container">
-        <button className="calculate-sgpa-button" onClick={calculate}>Calculate Overall SGPA</button>
-      </div>
-
-      <Output result={result} error={error} outputRef={ref} placeholder="Your overall SGPA will appear here" />
-    </div>
+      {submitted && outcome.ok && <ResultCard report={outcome.report} outputRef={ref} />}
+    </>
   );
 }

@@ -1,50 +1,56 @@
-import { BATCHES, BRANCHES, SEMESTERS } from "../subjects/index.js";
+import { BATCHES, BRANCHES, SEMESTERS, getSubjects } from "../subjects/index.js";
 
-export default function Selection({ selection, onChange, onProceedSgpa, onProceedCgpa, error }) {
+const BRANCH_IDS = BRANCHES.map((b) => b.id);
+
+/** Whether any subject data exists for the given lists of batches, branches and semesters. */
+const hasData = (batches, branches, semesters) =>
+  batches.some((batch) =>
+    branches.some((branch) => semesters.some((sem) => getSubjects(branch, sem, batch))));
+
+function Picker({ name, label, value, options, onChange }) {
   return (
-    <div className="selection-screen">
-      <div className="selection-container">
-        <h2>Select Your Batch, Branch and Semester</h2>
-
-        <div className="selection-form">
-          <div className="form-group">
-            <label htmlFor="batchSelect">Batch</label>
-            <select id="batchSelect" className="select-input" value={selection.batch} onChange={(e) => onChange("batch", e.target.value)}>
-              <option value="">Select Batch</option>
-              {BATCHES.map((batch) => (
-                <option key={batch} value={batch}>{batch}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="branchSelect">Branch</label>
-            <select id="branchSelect" className="select-input" value={selection.branch} onChange={(e) => onChange("branch", e.target.value)}>
-              <option value="">Select Branch</option>
-              {BRANCHES.map((branch) => (
-                <option key={branch.id} value={branch.id}>{branch.label}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="semesterSelect">Semester</label>
-            <select id="semesterSelect" className="select-input" value={selection.semester} onChange={(e) => onChange("semester", e.target.value)}>
-              <option value="">Select Semester</option>
-              {SEMESTERS.map((sem) => (
-                <option key={sem} value={sem}>Semester {sem}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="selection-actions">
-            <button className="proceed-button" onClick={onProceedSgpa}>Proceed to SGPA Calculator</button>
-            <button className="cgpa-calculator-button" onClick={onProceedCgpa}>Calculate Overall CGPA</button>
-          </div>
-
-          {error && <div className="error-message">{error}</div>}
-        </div>
-      </div>
+    <div className="field">
+      <label htmlFor={`pick-${name}`}>{label}</label>
+      <select id={`pick-${name}`} value={value} onChange={(e) => onChange(name, e.target.value)}>
+        <option value="">Select</option>
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value} disabled={!opt.available && opt.value !== value}>
+            {opt.label}{opt.available ? "" : " (not added yet)"}
+          </option>
+        ))}
+      </select>
     </div>
+  );
+}
+
+export default function Selection({ selection, onChange, onProceed, error, clearsMarks }) {
+  const batches = selection.batch ? [selection.batch] : BATCHES;
+  const branches = selection.branch ? [selection.branch] : BRANCH_IDS;
+
+  return (
+    <form
+      className="picker card"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onProceed();
+      }}
+    >
+      <h2 tabIndex={-1}>Choose your semester</h2>
+
+      <div className="picker-fields">
+        <Picker name="batch" label="Batch" value={selection.batch} onChange={onChange}
+          options={BATCHES.map((batch) => ({ value: batch, label: batch, available: true }))} />
+        <Picker name="branch" label="Branch" value={selection.branch} onChange={onChange}
+          options={BRANCHES.map(({ id, label }) => (
+            { value: id, label, available: hasData(batches, [id], SEMESTERS) }))} />
+        <Picker name="semester" label="Semester" value={selection.semester} onChange={onChange}
+          options={SEMESTERS.map((sem) => (
+            { value: String(sem), label: `Semester ${sem}`, available: hasData(batches, branches, [sem]) }))} />
+      </div>
+
+      <button type="submit" className="button is-primary">Enter marks</button>
+      <p className="is-error" role="alert">{error}</p>
+      {!error && clearsMarks && <p className="note">This clears the marks you entered for your other semester.</p>}
+    </form>
   );
 }

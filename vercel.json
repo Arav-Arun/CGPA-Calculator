@@ -1,0 +1,138 @@
+{
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsce-cgpa\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsce-cgpa\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsse-cgpa\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsse-cgpa\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsse-cgpa-calculator\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsse-cgpa-calculator\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsse-sgpa-calculator\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsse-sgpa-calculator\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsce-sgpa-calculator\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsce-sgpa-calculator\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsce-cgpa-calculator\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "kjsce-cgpa-calculator\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://kjcgcalc.vercel.app/:path*",
+      "permanent": true
+    }
+  ],
+  "framework": "vite",
+  "outputDirectory": "dist"
+}
